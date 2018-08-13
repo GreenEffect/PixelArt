@@ -15,15 +15,29 @@
 		 */
 		private $image;
 
+		/*
+		 * Précision de l'image de sortie
+		 * @var int
+		 */
+		public $precision;
+
+		/*
+		 * Active ou non le cache
+		 * @var bol
+		 */
+		public $cache;
+		
 		/**
 		 * Initialise une instance pour traiter une nouvelle image
 		 * @param string $image
 		 * @throws \Exception
 		 */
-		public function __construct($image){
+		public function __construct($image, $precision = 1, $cache = false){
 			//~ On vérifie que l'image existe avant de lancer le traitement
 			if(file_exists($image)){
 				$this->image = $image;
+				$this->precision = $precision;
+				$this->cache = $cache;
 			}else{
 				//~ Sinon on balance une jolie Exception <3
 				throw new Exception('Image introuvable - Vérifiez le chemin');
@@ -36,12 +50,12 @@
 		 */
 		public function render(){
 			//~ Allo le répertoire "cache" ?
-			if(!is_dir('cache')){
+			if($this->cache && !is_dir('cache')){
 				throw new Exception('Répertoire "cache" introuvable');
 			}
 
 			//~ Rapid' verif que le répertoire soit inscriptible
-			if(!is_writable('cache')){
+			if($this->cache && !is_writable('cache')){
 				throw new Exception('Problème de droits d\'écriture sur le répertoire "cache"');
 			}
 
@@ -52,7 +66,7 @@
 			$expire = time() - 60 * 60 ; 
 
 			//~ Cache ou pas cache ?
-			if(file_exists($this->image_cache) && filemtime($this->image_cache) > $expire){
+			if($this->cache && file_exists($this->image_cache) && filemtime($this->image_cache) > $expire){
 				//~ Yeah babby ! Un ptit cache ! 
 				readfile($this->image_cache);
 			}else{
@@ -69,10 +83,10 @@
 					'objet'  =>	imagecreatefromgif($this->image)
 				);
 				
-				//~ Parcours de touts les pixels pour extraire couleur et position
+				//~ Parcours de tous les pixels pour extraire couleur et position
 				$data_hexa = array();
-				for($y=0; $y< $_image[$this->image]['height']; $y++){
-					for($x=0; $x< $_image[$this->image]['width']; $x++){
+				for($y=0; $y< $_image[$this->image]['height']; $y=$y+$this->precision){
+					for($x=0; $x< $_image[$this->image]['width']; $x=$x+$this->precision){
 						//~ Extraction couleur et repérage
 						$index_of_pixel = imagecolorat($_image[$this->image]['objet'], $x, $y);
 						$rvb_of_pixel   = imagecolorsforindex($_image[$this->image]['objet'], $index_of_pixel);
@@ -90,7 +104,7 @@
 				$this->str_image = "";
 				//~ Parcours des données traitées pour rendu HTML sur une bonne base en "table", à l'ancienne
 				foreach($data_hexa as $col){
-					$this->str_image .= '<td id="'.$col['x'].'-'.$col['y'].'" width="2" height="2" bgcolor="'.$col['color'].'"></td>';
+					$this->str_image .= '<td id="'.$col['x'].'-'.$col['y'].'" width="'.$this->precision.'" height="'.$this->precision.'" bgcolor="'.$col['color'].'"></td>';
 					if($col['x'] + 1 == $_image[$this->image]['width']){
 						$this->str_image .= '</tr><tr>';	//~ Saut de ligne
 					}
@@ -111,7 +125,9 @@
 			echo $this->page;
 			$str_page = ob_get_contents();
 			ob_end_clean();
-			file_put_contents($this->image_cache, $str_page) ; //~ On écrit la chaîne précédemment récupérée ($page) dans un fichier ($cache) 
+			if($this->cache){
+				file_put_contents($this->image_cache, $str_page) ; //~ On écrit la chaîne précédemment récupérée ($page) dans un fichier ($cache) 
+			}
 			return $str_page;
 		}
 
